@@ -1471,8 +1471,27 @@ class FinTS3PinTanClient(FinTS3Client):
                     hivpp = response.find_segment_first(HIVPP1, throw=True)
 
                     vop_result = hivpp.vop_single_result
-                     # Not Applicable, No Match, Close Match, or exact match but still requires confirmation
-                    if vop_result.result in ('RVNA', 'RVNM', 'RVMC')  or (vop_result.result == 'RCVC' and '3945' in [res.code for res in response.responses(tan_seg)]): 
+
+                    # Collect every response code in the message: per-segment
+                    # HIRMS2 plus message-level HIRMG2. Some banks (e.g.
+                    # Postbank) attach 3945 ("Freigabe kann nicht erteilt
+                    # werden") to HIRMG2, so the original check that only
+                    # inspected response.responses(tan_seg) missed it.
+                    all_codes = set()
+                    for hirms in response.find_segments(HIRMS2):
+                        for r in hirms.responses:
+                            all_codes.add(r.code)
+                    for hirmg in response.find_segments(HIRMG2):
+                        for r in hirmg.responses:
+                            all_codes.add(r.code)
+
+                    # Not Applicable, No Match, Close Match, Pending, or any
+                    # case where the bank refuses approval (3945) regardless
+                    # of the result code.
+                    if (
+                        vop_result.result in ('RVNA', 'RVNM', 'RVMC', 'PDNG')
+                        or '3945' in all_codes
+                    ):
                         return NeedVOPResponse(
                             vop_result=hivpp,
                             command_seg=command_seg,
