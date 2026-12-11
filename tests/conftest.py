@@ -45,6 +45,9 @@ def fints_server():
                 if pinmatch.group(2):
                     tan = pinmatch.group(2).decode('us-ascii')
 
+            if pin == '9040':
+                return "HIRMG::2+9800::Dialoginitialisierung abgebrochen+9040::Anmeldung fehlgeschlagen.'".encode('utf-8')
+
             if pin not in ('1234', '3938'):
                 return "HIRMG::2+9910::Pin ungültig'".encode('utf-8')
 

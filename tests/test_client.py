@@ -73,6 +73,22 @@ def test_pin_locked(fints_server):
         str(client.pin)
 
 
+def test_login_refused_9040(fints_server):
+    # Postbank refuses a wrong password with 9040; it must block the PIN even in bootstrap mode
+    client = FinTS3PinTanClient(
+        '12345678',
+        'test1',
+        '9040',
+        fints_server,
+        product_id="TEST-123", product_version="1.2.3",
+    )
+    with pytest.raises(FinTSClientPINError):
+        with client:
+            pass
+
+    assert client.pin.blocked
+
+
 def test_resume(fints_client, fints_server):
     with fints_client:
         system_id = fints_client.system_id
