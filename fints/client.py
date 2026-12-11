@@ -233,6 +233,9 @@ class FinTS3Client:
                     self._log_response(None, response)
 
                     self._call_callbacks(None, response)
+                elif response.code.startswith('9'):
+                    # A refused dialog init must not stay invisible
+                    self._log_response(None, response)
 
                 self._process_response(dialog, None, response)
 
@@ -244,6 +247,8 @@ class FinTS3Client:
                     self._log_response(segment, response)
 
                     self._call_callbacks(segment, response)
+                elif response.code.startswith('9'):
+                    self._log_response(segment, response)
 
                 self._process_response(dialog, segment, response)
 
@@ -1302,6 +1307,11 @@ class FinTS3PinTanClient(FinTS3Client):
             with self._get_dialog(lazy_init=True) as dialog:
                 response = dialog.init()
                 self.process_response_message(dialog, response, internal_send=True)
+                if not self.allowed_security_functions:
+                    # No 3920: the bank refused the login. Callers must not mistake this for
+                    # a stale session and log in a second time.
+                    raise ValueError('Could not fetch TAN mechanisms (bank: {})'.format(
+                        self._response_codes(response)))
         else:
             self.set_tan_mechanism('999')
             self._ensure_system_id()
@@ -1322,8 +1332,16 @@ class FinTS3PinTanClient(FinTS3Client):
             self.process_response_message(dialog, response, internal_send=True)
             seg = response.find_segment_first(HISYN4)
             if not seg:
-                raise ValueError('Could not find system_id')
+                raise ValueError('Could not find system_id (bank: {})'.format(self._response_codes(response)))
             self.system_id = seg.system_id
+
+    @staticmethod
+    def _response_codes(response):
+        return '; '.join(
+            '{} {}'.format(r.code, r.text)
+            for s in response.find_segments((HIRMG2, HIRMS2))
+            for r in s.responses
+        ) or 'no response codes'
 
     def _set_data_v1(self, data):
         super()._set_data_v1(data)
